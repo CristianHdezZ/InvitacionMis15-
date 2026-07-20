@@ -1,0 +1,194 @@
+document.addEventListener('DOMContentLoaded', () => {
+
+  /* =========================================================
+     0. PORTADA — botón "abrir invitación"
+     ========================================================= */
+  const gate = document.getElementById('gate');
+  const gateBtn = document.getElementById('gateBtn');
+  const musicToggleRef = document.getElementById('musicToggle');
+  const musicRef = document.getElementById('bgMusic');
+
+  gateBtn.addEventListener('click', () => {
+    gate.classList.add('is-closed');
+    document.body.classList.remove('gate-active');
+    window.scrollTo({ top:0 });
+
+    // Intenta iniciar la música de fondo al abrir la invitación.
+    musicRef.play().then(() => {
+      musicToggleRef.setAttribute('aria-pressed','true');
+      musicToggleRef.setAttribute('aria-label','Pausar música');
+    }).catch(() => { /* el navegador puede bloquearlo; el botón flotante sigue disponible */ });
+  });
+
+  /* =========================================================
+     1. ENREDADERA — crece según el progreso de scroll
+     ========================================================= */
+  const vinePath = document.getElementById('vinePath');
+  const vineLength = vinePath.getTotalLength();
+  vinePath.style.strokeDasharray = vineLength;
+  vinePath.style.strokeDashoffset = vineLength;
+
+  function updateVine(){
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = Math.min(scrollTop / docHeight, 1);
+    vinePath.style.strokeDashoffset = vineLength - (vineLength * progress);
+  }
+  window.addEventListener('scroll', updateVine, { passive:true });
+  updateVine();
+
+  /* =========================================================
+     2. REVEAL ON SCROLL
+     ========================================================= */
+  const revealEls = document.querySelectorAll('.reveal');
+  const revealObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting){
+        entry.target.classList.add('is-visible');
+        revealObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold:0.2 });
+  revealEls.forEach(el => revealObserver.observe(el));
+
+  /* =========================================================
+     3. DOT NAV — sección activa
+     ========================================================= */
+  const dotLinks = document.querySelectorAll('.dot-nav a');
+  const sections = [...dotLinks].map(link => document.querySelector(link.getAttribute('href')));
+
+  const sectionObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting){
+        const id = '#' + entry.target.id;
+        dotLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href') === id));
+      }
+    });
+  }, { threshold:0.5 });
+  sections.forEach(sec => sec && sectionObserver.observe(sec));
+
+  /* =========================================================
+     4. CUENTA REGRESIVA
+     ========================================================= */
+  const countdownEl = document.getElementById('countdown');
+  const targetDate = new Date(countdownEl.dataset.date).getTime();
+
+  const elDays  = document.getElementById('cd-days');
+  const elHours = document.getElementById('cd-hours');
+  const elMins  = document.getElementById('cd-mins');
+  const elSecs  = document.getElementById('cd-secs');
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+
+  function tickCountdown(){
+    const now = Date.now();
+    let diff = targetDate - now;
+
+    if (diff <= 0){
+      elDays.textContent = elHours.textContent = elMins.textContent = elSecs.textContent = '00';
+      clearInterval(countdownTimer);
+      return;
+    }
+    const days  = Math.floor(diff / (1000*60*60*24));
+    diff -= days * (1000*60*60*24);
+    const hours = Math.floor(diff / (1000*60*60));
+    diff -= hours * (1000*60*60);
+    const mins  = Math.floor(diff / (1000*60));
+    diff -= mins * (1000*60);
+    const secs  = Math.floor(diff / 1000);
+
+    elDays.textContent  = pad(days);
+    elHours.textContent = pad(hours);
+    elMins.textContent  = pad(mins);
+    elSecs.textContent  = pad(secs);
+  }
+  tickCountdown();
+  const countdownTimer = setInterval(tickCountdown, 1000);
+
+  /* =========================================================
+     5. GALERÍA + LIGHTBOX
+     ========================================================= */
+  const lightbox = document.getElementById('lightbox');
+  const lightboxImg = document.getElementById('lightboxImg');
+  const lightboxClose = document.getElementById('lightboxClose');
+
+  document.querySelectorAll('.galeria__item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      lightboxImg.src = btn.dataset.full;
+      lightboxImg.alt = btn.querySelector('img').alt;
+      lightbox.classList.add('is-open');
+      lightbox.setAttribute('aria-hidden','false');
+    });
+  });
+
+  function closeLightbox(){
+    lightbox.classList.remove('is-open');
+    lightbox.setAttribute('aria-hidden','true');
+    lightboxImg.src = '';
+  }
+  lightboxClose.addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+
+  /* =========================================================
+     6. MÚSICA DE FONDO
+     ========================================================= */
+  const music = document.getElementById('bgMusic');
+  const musicToggle = document.getElementById('musicToggle');
+
+  musicToggle.addEventListener('click', () => {
+    if (music.paused){
+      music.play().catch(() => {
+        console.warn('El navegador bloqueó la reproducción automática. Requiere interacción del usuario (ya cubierta por este click).');
+      });
+      musicToggle.setAttribute('aria-pressed','true');
+      musicToggle.setAttribute('aria-label','Pausar música');
+    } else {
+      music.pause();
+      musicToggle.setAttribute('aria-pressed','false');
+      musicToggle.setAttribute('aria-label','Reproducir música');
+    }
+  });
+
+  /* =========================================================
+     7. RSVP — formulario de confirmación
+     ========================================================= */
+  const rsvpForm = document.getElementById('rsvpForm');
+  const rsvpStatus = document.getElementById('rsvpStatus');
+
+  rsvpForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const data = {
+      nombre: rsvpForm.nombre.value.trim(),
+      acompanantes: rsvpForm.acompanantes.value,
+      asistencia: rsvpForm.querySelector('input[name="asistencia"]:checked')?.value,
+      mensaje: rsvpForm.mensaje.value.trim(),
+      fecha: new Date().toISOString()
+    };
+
+    // Guarda una copia local (demo). Sustituye este bloque por tu propio
+    // backend: Formspree, Google Sheets (Apps Script), EmailJS, etc.
+    // Ejemplo con Formspree:
+    //
+    // await fetch('https://formspree.io/f/TU_ID', {
+    //   method: 'POST',
+    //   headers: { 'Content-Type': 'application/json' },
+    //   body: JSON.stringify(data)
+    // });
+
+    try {
+      const stored = JSON.parse(localStorage.getItem('rsvps') || '[]');
+      stored.push(data);
+      localStorage.setItem('rsvps', JSON.stringify(stored));
+
+      rsvpStatus.textContent = data.asistencia === 'si'
+        ? '¡Gracias, ' + data.nombre + '! Tu asistencia quedó confirmada. 💕'
+        : 'Gracias por avisarnos, ' + data.nombre + '. ¡Te extrañaremos!';
+      rsvpForm.reset();
+    } catch (err){
+      rsvpStatus.textContent = 'Hubo un problema al enviar tu confirmación. Inténtalo de nuevo.';
+    }
+  });
+
+});
